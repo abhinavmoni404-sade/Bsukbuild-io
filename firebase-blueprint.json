@@ -1,0 +1,353 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator entry granted access to manage BsukMedia data. Managed exclusively by the verified bootstrap owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the administrator."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160,
+          "description": "Verified administrator email address."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Display name for the admin portal."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "admin"],
+          "description": "Administrator role level (bootstrap owner is derived from verified token email; delegated records use admin)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was recorded."
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt"]
+    },
+    "Enquiry": {
+      "title": "Enquiry",
+      "description": "Client enquiry submitted via the public contact or custom quote form.",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "businessName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "whatsapp": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 24,
+          "pattern": "^[+0-9\\s\\-()]+$"
+        },
+        "industry": {
+          "type": "string",
+          "enum": [
+            "Restaurants & Hospitality",
+            "Healthcare & Wellness",
+            "Real Estate",
+            "Fashion & Lifestyle",
+            "Retail & E-commerce",
+            "Education",
+            "Automotive",
+            "Travel & Tourism",
+            "Fitness & Sports",
+            "Professional Services",
+            "Startups & Technology",
+            "Personal Brands",
+            "Other"
+          ]
+        },
+        "servicesRequired": {
+          "type": "array",
+          "description": "Selected services (1 to 9 items)."
+        },
+        "selectedPackage": {
+          "type": "string",
+          "enum": ["", "Starter", "Growth", "Custom"]
+        },
+        "monthlyBudget": {
+          "type": "string",
+          "enum": [
+            "Under ₹25,000 / month",
+            "₹25,000 – ₹50,000 / month",
+            "₹50,000 – ₹1,00,000 / month",
+            "₹1,00,000+ / month",
+            "International / Custom Currency",
+            "Prefer to discuss"
+          ]
+        },
+        "projectDescription": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2500
+        },
+        "consentAccepted": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "in_review", "replied", "closed"]
+        },
+        "internalNotes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "fullName",
+        "businessName",
+        "email",
+        "whatsapp",
+        "industry",
+        "servicesRequired",
+        "monthlyBudget",
+        "projectDescription",
+        "consentAccepted",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MeetingRequest": {
+      "title": "MeetingRequest",
+      "description": "Discovery meeting request pending administrator verification and calendar confirmation.",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "businessName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "whatsapp": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 24,
+          "pattern": "^[+0-9\\s\\-()]+$"
+        },
+        "preferredDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+        },
+        "preferredTime": {
+          "type": "string",
+          "enum": [
+            "10:00 AM IST",
+            "11:30 AM IST",
+            "02:00 PM IST",
+            "03:30 PM IST",
+            "05:00 PM IST",
+            "06:30 PM IST",
+            "Flexible / International Timezone"
+          ]
+        },
+        "meetingPurpose": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1200
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending_verification", "confirmed", "rescheduled", "completed", "cancelled"]
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "fullName",
+        "businessName",
+        "email",
+        "whatsapp",
+        "preferredDate",
+        "preferredTime",
+        "meetingPurpose",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ServiceOverride": {
+      "title": "ServiceOverride",
+      "description": "Admin-editable service copy and publication state keyed by service slug.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "shortDescription": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 600
+        },
+        "fullDescription": {
+          "type": "string",
+          "maxLength": 2500
+        },
+        "deliverables": {
+          "type": "array",
+          "description": "Up to 12 deliverables."
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["slug", "title", "shortDescription", "deliverables", "published", "sortOrder", "updatedAt"]
+    },
+    "Testimonial": {
+      "title": "Testimonial",
+      "description": "Verified client testimonial authored by an administrator.",
+      "type": "object",
+      "properties": {
+        "clientName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "company": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1200
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["clientName", "role", "company", "quote", "published", "createdAt", "updatedAt"]
+    },
+    "SiteContent": {
+      "title": "SiteContent",
+      "description": "Editable marketing site copy and integration links managed by administrators.",
+      "type": "object",
+      "properties": {
+        "heroLabel": { "type": "string", "maxLength": 120 },
+        "heroSupportingText": { "type": "string", "maxLength": 600 },
+        "brandTagline": { "type": "string", "maxLength": 120 },
+        "brandMessage": { "type": "string", "maxLength": 200 },
+        "aboutDescription": { "type": "string", "maxLength": 1200 },
+        "missionText": { "type": "string", "maxLength": 500 },
+        "visionText": { "type": "string", "maxLength": 500 },
+        "contactEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "contactWhatsappDisplay": { "type": "string", "maxLength": 24 },
+        "instagramUrl": { "type": "string", "maxLength": 300 },
+        "calendlyUrl": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Trusted list of administrator UIDs. Only admins can read; only bootstrap owner can create, update, or delete."
+    },
+    "/enquiries/{enquiryId}": {
+      "schema": { "$ref": "#/entities/Enquiry" },
+      "description": "Public write-only enquiries. Only admins may read, list, update, or delete."
+    },
+    "/meetingRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/MeetingRequest" },
+      "description": "Public write-only meeting requests. Only admins may read, list, update, or delete."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceOverride" },
+      "description": "Public reads allowed only when published is true; admins manage all services."
+    },
+    "/testimonials/{testimonialId}": {
+      "schema": { "$ref": "#/entities/Testimonial" },
+      "description": "Public reads allowed only when published is true; admins manage all testimonials."
+    },
+    "/siteContent/{docId}": {
+      "schema": { "$ref": "#/entities/SiteContent" },
+      "description": "Public readable main site copy document (docId == 'main'); only admins may write, only bootstrap owner may delete."
+    }
+  }
+}

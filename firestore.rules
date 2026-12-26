@@ -1,0 +1,372 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helper primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrapOwner() {
+      return isVerifiedEmail() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'bsukbuildofficial@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        isBootstrapOwner() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidEmail(val) {
+      return val is string &&
+        val.size() >= 5 &&
+        val.size() <= 160 &&
+        val.matches('^[^@\\s<>;"\'\\\\]+@[^@\\s<>;"\'\\\\]+\\.[^@\\s<>;"\'\\\\]{2,}$');
+    }
+
+    function isValidPhone(val) {
+      return val is string &&
+        val.size() >= 7 &&
+        val.size() <= 24 &&
+        val.matches('^[+0-9\\s\\-()]+$') &&
+        val.matches('^[^0-9]*([0-9][^0-9]*){7,15}$');
+    }
+
+    function isValidDateStr(val) {
+      return val is string &&
+        val.size() == 10 &&
+        val.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+
+    function isValidOptionalHttpsUrl(val) {
+      return val is string &&
+        val.size() <= 300 &&
+        (val.size() == 0 ||
+          val.matches('^https://[a-zA-Z0-9.-]+(/[a-zA-Z0-9._~:/?#\\[\\]@!$&()*+,;=%\\-]*)?$'));
+    }
+
+    function isValidOptionalInstagramUrl(val) {
+      return val is string &&
+        val.size() <= 300 &&
+        (val.size() == 0 ||
+          val.matches('^https://(www\\.)?instagram\\.com/[a-zA-Z0-9._~:/?#\\[\\]@!$&()*+,;=%\\-]*$'));
+    }
+
+    // Validation blueprint: AdminUser
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt']) &&
+        isValidId(data.uid) &&
+        isValidEmail(data.email) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.role in ['owner', 'admin'] &&
+        data.createdAt is timestamp;
+    }
+
+    // Validation blueprint: Enquiry
+    function isValidEnquiry(data) {
+      return data.keys().hasAll([
+          'fullName', 'businessName', 'email', 'whatsapp', 'industry',
+          'servicesRequired', 'monthlyBudget', 'projectDescription',
+          'consentAccepted', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fullName', 'businessName', 'email', 'whatsapp', 'industry',
+          'servicesRequired', 'selectedPackage', 'monthlyBudget',
+          'projectDescription', 'consentAccepted', 'status',
+          'internalNotes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 140 &&
+        isValidEmail(data.email) &&
+        isValidPhone(data.whatsapp) &&
+        data.industry in [
+          'Restaurants & Hospitality',
+          'Healthcare & Wellness',
+          'Real Estate',
+          'Fashion & Lifestyle',
+          'Retail & E-commerce',
+          'Education',
+          'Automotive',
+          'Travel & Tourism',
+          'Fitness & Sports',
+          'Professional Services',
+          'Startups & Technology',
+          'Personal Brands',
+          'Other'
+        ] &&
+        data.servicesRequired is list &&
+          data.servicesRequired.size() >= 1 &&
+          data.servicesRequired.size() <= 9 &&
+          data.servicesRequired[0] is string &&
+          data.servicesRequired.hasOnly([
+            'Social Media Management',
+            'Instagram Marketing',
+            'Reels & Content Creation',
+            'Meta Ads Management',
+            'SEO Services',
+            'Google Ads Management',
+            'Influencer Marketing',
+            'Business Growth Strategy',
+            'Branding & Graphic Design'
+          ]) &&
+        (!('selectedPackage' in data) || data.selectedPackage in ['', 'Starter', 'Growth', 'Custom']) &&
+        data.monthlyBudget in [
+          'Under ₹25,000 / month',
+          '₹25,000 – ₹50,000 / month',
+          '₹50,000 – ₹1,00,000 / month',
+          '₹1,00,000+ / month',
+          'International / Custom Currency',
+          'Prefer to discuss'
+        ] &&
+        data.projectDescription is string && data.projectDescription.size() >= 10 && data.projectDescription.size() <= 2500 &&
+        data.consentAccepted is bool && data.consentAccepted == true &&
+        data.status in ['new', 'in_review', 'replied', 'closed'] &&
+        (!('internalNotes' in data) || (data.internalNotes is string && data.internalNotes.size() <= 1000)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: MeetingRequest
+    function isValidMeetingRequest(data) {
+      return data.keys().hasAll([
+          'fullName', 'businessName', 'email', 'whatsapp',
+          'preferredDate', 'preferredTime', 'meetingPurpose',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fullName', 'businessName', 'email', 'whatsapp',
+          'preferredDate', 'preferredTime', 'meetingPurpose',
+          'status', 'adminNote', 'createdAt', 'updatedAt'
+        ]) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 140 &&
+        isValidEmail(data.email) &&
+        isValidPhone(data.whatsapp) &&
+        isValidDateStr(data.preferredDate) &&
+        data.preferredTime in [
+          '10:00 AM IST',
+          '11:30 AM IST',
+          '02:00 PM IST',
+          '03:30 PM IST',
+          '05:00 PM IST',
+          '06:30 PM IST',
+          'Flexible / International Timezone'
+        ] &&
+        data.meetingPurpose is string && data.meetingPurpose.size() >= 5 && data.meetingPurpose.size() <= 1200 &&
+        data.status in ['pending_verification', 'confirmed', 'rescheduled', 'completed', 'cancelled'] &&
+        (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 800)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: ServiceOverride
+    function isValidServiceOverride(data) {
+      return data.keys().hasAll([
+          'slug', 'title', 'shortDescription', 'deliverables',
+          'published', 'sortOrder', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'slug', 'title', 'shortDescription', 'fullDescription',
+          'deliverables', 'published', 'sortOrder', 'updatedAt'
+        ]) &&
+        data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 80 && data.slug.matches('^[a-z0-9\\-]+$') &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.shortDescription is string && data.shortDescription.size() >= 10 && data.shortDescription.size() <= 600 &&
+        (!('fullDescription' in data) || (data.fullDescription is string && data.fullDescription.size() <= 2500)) &&
+        data.deliverables is list && data.deliverables.size() >= 1 && data.deliverables.size() <= 12 && data.deliverables[0] is string &&
+        data.published is bool &&
+        data.sortOrder is number &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: Testimonial
+    function isValidTestimonial(data) {
+      return data.keys().hasAll([
+          'clientName', 'role', 'company', 'quote', 'published', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'clientName', 'role', 'company', 'quote', 'published', 'createdAt', 'updatedAt'
+        ]) &&
+        data.clientName is string && data.clientName.size() >= 2 && data.clientName.size() <= 100 &&
+        data.role is string && data.role.size() >= 2 && data.role.size() <= 100 &&
+        data.company is string && data.company.size() >= 2 && data.company.size() <= 120 &&
+        data.quote is string && data.quote.size() >= 10 && data.quote.size() <= 1200 &&
+        data.published is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: SiteContent
+    function isValidSiteContent(data) {
+      return data.keys().hasAll(['updatedAt']) &&
+        data.keys().hasOnly([
+          'heroLabel', 'heroSupportingText', 'brandTagline', 'brandMessage',
+          'aboutDescription', 'missionText', 'visionText',
+          'contactEmail', 'contactWhatsappDisplay', 'instagramUrl',
+          'calendlyUrl', 'updatedAt'
+        ]) &&
+        (!('heroLabel' in data) || (data.heroLabel is string && data.heroLabel.size() <= 120)) &&
+        (!('heroSupportingText' in data) || (data.heroSupportingText is string && data.heroSupportingText.size() <= 600)) &&
+        (!('brandTagline' in data) || (data.brandTagline is string && data.brandTagline.size() <= 120)) &&
+        (!('brandMessage' in data) || (data.brandMessage is string && data.brandMessage.size() <= 200)) &&
+        (!('aboutDescription' in data) || (data.aboutDescription is string && data.aboutDescription.size() <= 1200)) &&
+        (!('missionText' in data) || (data.missionText is string && data.missionText.size() <= 500)) &&
+        (!('visionText' in data) || (data.visionText is string && data.visionText.size() <= 500)) &&
+        (!('contactEmail' in data) || isValidEmail(data.contactEmail)) &&
+        (!('contactWhatsappDisplay' in data) || (data.contactWhatsappDisplay is string && (data.contactWhatsappDisplay.size() == 0 || isValidPhone(data.contactWhatsappDisplay)))) &&
+        (!('instagramUrl' in data) || isValidOptionalInstagramUrl(data.instagramUrl)) &&
+        (!('calendlyUrl' in data) || isValidOptionalHttpsUrl(data.calendlyUrl)) &&
+        data.updatedAt is timestamp;
+    }
+
+    // Admins collection (RBAC Source of Truth)
+    // Only the verified bootstrap owner may grant, edit, or revoke admin records.
+    // Non-owner admins cannot escalate privileges or modify other administrator accounts.
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isAdmin() || (isVerifiedEmail() && request.auth.uid == adminId));
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) &&
+        isBootstrapOwner() &&
+        isValidAdminUser(incoming()) &&
+        incoming().uid == adminId &&
+        incoming().role == 'admin' &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(adminId) &&
+        isBootstrapOwner() &&
+        isValidAdminUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().role == 'admin' &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email']);
+      allow delete: if isValidId(adminId) && isBootstrapOwner() && adminId != request.auth.uid;
+    }
+
+    // Enquiries: public write-only submission; strictly admin-only read/list/update/delete
+    match /enquiries/{enquiryId} {
+      allow get: if isValidId(enquiryId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(enquiryId) &&
+        isValidEnquiry(incoming()) &&
+        incoming().status == 'new' &&
+        !('internalNotes' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(enquiryId) &&
+        isValidEnquiry(incoming()) &&
+        isAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'internalNotes', 'updatedAt']);
+      allow delete: if isValidId(enquiryId) && isAdmin();
+    }
+
+    // MeetingRequests: public write-only request; strictly admin-only read/list/update/delete
+    match /meetingRequests/{requestId} {
+      allow get: if isValidId(requestId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(requestId) &&
+        isValidMeetingRequest(incoming()) &&
+        incoming().status == 'pending_verification' &&
+        !('adminNote' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(requestId) &&
+        isValidMeetingRequest(incoming()) &&
+        isAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'preferredDate', 'preferredTime', 'updatedAt']);
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // Services overrides: public read ONLY for published records
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isValidId(serviceId) &&
+        isAdmin() &&
+        isValidServiceOverride(incoming()) &&
+        incoming().slug == serviceId &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(serviceId) &&
+        isValidServiceOverride(incoming()) &&
+        isAdmin() &&
+        incoming().slug == existing().slug &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'shortDescription', 'fullDescription',
+          'deliverables', 'published', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isValidId(serviceId) && isAdmin();
+    }
+
+    // Testimonials: public read ONLY for published records
+    match /testimonials/{testimonialId} {
+      allow get: if isValidId(testimonialId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isValidId(testimonialId) &&
+        isAdmin() &&
+        isValidTestimonial(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(testimonialId) &&
+        isValidTestimonial(incoming()) &&
+        isAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'clientName', 'role', 'company', 'quote', 'published', 'updatedAt'
+        ]);
+      allow delete: if isValidId(testimonialId) && isAdmin();
+    }
+
+    // Site content: public read ONLY for the active main configuration document
+    match /siteContent/{docId} {
+      allow get: if isValidId(docId) && docId == 'main';
+      allow list: if isAdmin();
+      allow create: if isValidId(docId) &&
+        docId == 'main' &&
+        isAdmin() &&
+        isValidSiteContent(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(docId) &&
+        isValidSiteContent(incoming()) &&
+        docId == 'main' &&
+        isAdmin() &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'heroLabel', 'heroSupportingText', 'brandTagline', 'brandMessage',
+          'aboutDescription', 'missionText', 'visionText',
+          'contactEmail', 'contactWhatsappDisplay', 'instagramUrl',
+          'calendlyUrl', 'updatedAt'
+        ]);
+      allow delete: if isValidId(docId) && docId == 'main' && isBootstrapOwner();
+    }
+  }
+}

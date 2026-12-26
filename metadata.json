@@ -1,0 +1,8 @@
+{
+  "name": "BSUKBUILD — Creative Social Media Marketing Agency",
+  "description": "Premium creative social media marketing agency helping ambitious businesses strengthen their digital presence through strategy, content creation, and paid advertising.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
